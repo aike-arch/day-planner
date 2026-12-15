@@ -127,6 +127,60 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin: 2px 2px 9px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+    .section-head .section-count { font-size: 12px; color: var(--muted); }
+    .pending-section { margin: 2px 0 18px; }
+    .pending-list { display: flex; flex-direction: column; gap: 8px; }
+    .pending-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px dashed var(--line);
+      border-radius: 14px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.4;
+      text-align: left;
+      cursor: pointer;
+      outline: none;
+      animation: rise 0.22s ease both;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .pending-item:active { transform: scale(0.99); }
+    .pending-item:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
+    .pending-item .p-dot {
+      flex: none;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .pending-item .pending-title { flex: 1; min-width: 0; word-break: break-word; }
+    .pending-item .pending-go {
+      flex: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
     .plan {
       list-style: none;
       margin: 4px 0 0;
@@ -218,7 +272,7 @@
       color: #fff;
     }
 
-    .empty { text-align: center; padding: 56px 12px 30px; }
+    .empty { text-align: center; padding: 44px 12px 24px; }
     .empty-title { margin: 0; font-size: 16px; font-weight: 600; }
     .empty-sub { margin: 8px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 
@@ -331,6 +385,19 @@
     .btn.ghost { background: transparent; color: var(--text); }
     .btn.ghost.danger { color: var(--danger); margin-right: auto; padding-left: 6px; }
     .btn.primary { background: var(--accent); color: #fff; min-width: 104px; }
+    .link-btn {
+      display: block;
+      margin: 0 0 0 2px;
+      padding: 8px 0;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
@@ -352,24 +419,36 @@
 
     <div class="now" id="nowCard" hidden></div>
 
-    <div class="empty" id="empty" hidden>
-      <p class="empty-title">还没有安排</p>
-      <p class="empty-sub">点下方按钮，把一天分成几个时段</p>
-    </div>
+    <section class="pending-section" id="pendingSection" hidden>
+      <div class="section-head">
+        <h2>待安排</h2>
+        <span class="section-count" id="pendingCount"></span>
+      </div>
+      <div class="pending-list" id="pendingList"></div>
+    </section>
 
-    <ol class="plan" id="plan" aria-label="时间安排"></ol>
+    <section class="timeline-section">
+      <div class="section-head" id="scheduledHead" hidden>
+        <h2>时间安排</h2>
+      </div>
+      <div class="empty" id="empty">
+        <p class="empty-title" id="emptyTitle">还没有事件</p>
+        <p class="empty-sub" id="emptySub">点下方「添加事件」先列出今天想做的事，再给它们安排时间</p>
+      </div>
+      <ol class="plan" id="plan" aria-label="时间安排"></ol>
+    </section>
   </div>
 
   <button class="fab" id="addBtn" type="button">
-    <span aria-hidden="true">＋</span> 添加时段
+    <span aria-hidden="true">＋</span> 添加事件
   </button>
 
   <div class="mask" id="mask" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
       <div class="handle" aria-hidden="true"></div>
-      <h2 id="sheetTitle">添加时段</h2>
+      <h2 id="sheetTitle">添加事件</h2>
       <form id="form" novalidate>
-        <div class="row">
+        <div class="row" id="timeRow">
           <label class="field">
             <span>开始</span>
             <input type="time" id="startInput" required />
@@ -383,11 +462,12 @@
           <span>做什么</span>
           <input type="text" id="titleInput" maxlength="60" placeholder="例如：学习、运动、休息" autocomplete="off" />
         </label>
+        <button type="button" class="link-btn" id="unscheduleBtn" hidden>取消安排，移回待安排</button>
         <p class="form-error" id="formError" hidden></p>
         <div class="actions">
           <button type="button" class="btn ghost danger" id="deleteBtn" hidden>删除</button>
           <button type="button" class="btn ghost" id="cancelBtn">取消</button>
-          <button type="submit" class="btn primary">保存</button>
+          <button type="submit" class="btn primary" id="submitBtn">保存</button>
         </div>
       </form>
     </div>
@@ -407,18 +487,27 @@
       var nextDay = $('nextDay');
       var todayBtn = $('todayBtn');
       var nowCard = $('nowCard');
+      var pendingSection = $('pendingSection');
+      var pendingCount = $('pendingCount');
+      var pendingList = $('pendingList');
+      var scheduledHead = $('scheduledHead');
       var empty = $('empty');
+      var emptyTitle = $('emptyTitle');
+      var emptySub = $('emptySub');
       var plan = $('plan');
       var addBtn = $('addBtn');
       var mask = $('mask');
       var sheetTitle = $('sheetTitle');
       var form = $('form');
+      var timeRow = $('timeRow');
       var startInput = $('startInput');
       var endInput = $('endInput');
       var titleInput = $('titleInput');
+      var unscheduleBtn = $('unscheduleBtn');
       var formError = $('formError');
       var deleteBtn = $('deleteBtn');
       var cancelBtn = $('cancelBtn');
+      var submitBtn = $('submitBtn');
 
       function pad(n) { return String(n).padStart(2, '0'); }
       function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -443,16 +532,19 @@
             if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(data[k])) return;
             out[k] = data[k]
               .filter(function (e) {
-                return e && typeof e.title === 'string' &&
-                  /^\d{2}:\d{2}$/.test(e.start) && /^\d{2}:\d{2}$/.test(e.end);
+                if (!e || typeof e.title !== 'string') return false;
+                var hasTimes = /^\d{2}:\d{2}$/.test(e.start) && /^\d{2}:\d{2}$/.test(e.end);
+                var noTimes = (!e.start || e.start === '') && (!e.end || e.end === '');
+                return hasTimes || noTimes;
               })
               .map(function (e) {
+                var hasTimes = /^\d{2}:\d{2}$/.test(e.start) && /^\d{2}:\d{2}$/.test(e.end);
                 return {
                   id: e.id ? String(e.id) : makeId(),
-                  start: e.start,
-                  end: e.end,
+                  start: hasTimes ? e.start : '',
+                  end: hasTimes ? e.end : '',
                   title: String(e.title).slice(0, 60),
-                  done: !!e.done
+                  done: hasTimes ? !!e.done : false
                 };
               });
           });
@@ -465,15 +557,26 @@
       var store = loadStore();
       var viewDate = startOfDay(new Date());
       var editingId = null;
+      var sheetMode = 'add';
 
       function saveStore() {
         try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (err) {}
       }
 
-      function eventsFor(d) {
-        return (store[keyOf(d)] || []).slice().sort(function (a, b) {
-          return a.start === b.start ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start);
-        });
+      function isPending(ev) { return !ev.start || !ev.end; }
+
+      function dayList(d) { return store[keyOf(d)] || []; }
+
+      function pendingFor(d) {
+        return dayList(d).filter(isPending);
+      }
+
+      function scheduledFor(d) {
+        return dayList(d)
+          .filter(function (e) { return e.start && e.end; })
+          .sort(function (a, b) {
+            return a.start === b.start ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start);
+          });
       }
 
       function toMinutes(t) {
@@ -498,11 +601,23 @@
         return node;
       }
 
+      function pendingItemFor(ev, index) {
+        var btn = el('button', 'pending-item');
+        btn.type = 'button';
+        btn.setAttribute('aria-label', '给「' + ev.title + '」安排时间');
+        btn.style.animationDelay = Math.min(index * 18, 140) + 'ms';
+        btn.appendChild(el('span', 'p-dot'));
+        btn.appendChild(el('span', 'pending-title', ev.title));
+        btn.appendChild(el('span', 'pending-go', '安排 →'));
+        btn.addEventListener('click', function () { openSchedule(ev.id); });
+        return btn;
+      }
+
       function cardFor(ev, index) {
         var li = el('li', 'card' + (ev.done ? ' done' : ''));
         li.tabIndex = 0;
         li.setAttribute('role', 'button');
-        li.setAttribute('aria-label', '编辑时段：' + ev.start + ' 到 ' + ev.end + '，' + ev.title);
+        li.setAttribute('aria-label', '编辑安排：' + ev.start + ' 到 ' + ev.end + '，' + ev.title);
         li.style.animationDelay = Math.min(index * 18, 140) + 'ms';
 
         var time = el('div', 'time');
@@ -530,12 +645,12 @@
         });
         check.addEventListener('keydown', function (e) { e.stopPropagation(); });
 
-        li.addEventListener('click', function () { openEdit(ev.id); });
+        li.addEventListener('click', function () { openSchedule(ev.id); });
         li.addEventListener('keydown', function (e) {
           if (e.target !== li) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            openEdit(ev.id);
+            openSchedule(ev.id);
           }
         });
 
@@ -583,13 +698,32 @@
           WEEKDAYS[viewDate.getDay()];
         todayBtn.hidden = diff === 0;
 
-        var events = eventsFor(viewDate);
+        var pending = pendingFor(viewDate);
+        var scheduled = scheduledFor(viewDate);
+
+        pendingList.textContent = '';
+        var pendingFrag = document.createDocumentFragment();
+        pending.forEach(function (ev, i) { pendingFrag.appendChild(pendingItemFor(ev, i)); });
+        pendingList.appendChild(pendingFrag);
+        pendingSection.hidden = pending.length === 0;
+        pendingCount.textContent = pending.length ? String(pending.length) : '';
+
         plan.textContent = '';
         var frag = document.createDocumentFragment();
-        events.forEach(function (ev, i) { frag.appendChild(cardFor(ev, i)); });
+        scheduled.forEach(function (ev, i) { frag.appendChild(cardFor(ev, i)); });
         plan.appendChild(frag);
-        empty.hidden = events.length > 0;
-        updateNow(events);
+        scheduledHead.hidden = scheduled.length === 0;
+        empty.hidden = scheduled.length > 0;
+        if (scheduled.length === 0) {
+          if (pending.length > 0) {
+            emptyTitle.textContent = '还没有安排时间';
+            emptySub.textContent = '点上面的待安排事件，给它设置开始和结束时间';
+          } else {
+            emptyTitle.textContent = '还没有事件';
+            emptySub.textContent = '点下方「添加事件」先列出今天想做的事，再给它们安排时间';
+          }
+        }
+        updateNow(scheduled);
       }
 
       function showError(message) {
@@ -610,19 +744,9 @@
         return ['09:00', '10:00'];
       }
 
-      function openSheet(opts) {
-        sheetTitle.textContent = opts.title;
-        startInput.value = opts.start;
-        endInput.value = opts.end;
-        titleInput.value = opts.text || '';
-        deleteBtn.hidden = !opts.editing;
-        editingId = opts.editing || null;
-        clearError();
+      function showSheet() {
         mask.hidden = false;
         document.body.classList.add('no-scroll');
-        if (!opts.editing) {
-          setTimeout(function () { titleInput.focus(); }, 90);
-        }
       }
 
       function closeSheet() {
@@ -633,14 +757,43 @@
       }
 
       function openAdd() {
-        var times = defaultTimes();
-        openSheet({ title: '添加时段', start: times[0], end: times[1], text: '', editing: null });
+        sheetMode = 'add';
+        editingId = null;
+        sheetTitle.textContent = '添加事件';
+        titleInput.value = '';
+        startInput.value = '';
+        endInput.value = '';
+        timeRow.hidden = true;
+        deleteBtn.hidden = true;
+        unscheduleBtn.hidden = true;
+        submitBtn.textContent = '添加';
+        clearError();
+        showSheet();
+        setTimeout(function () { titleInput.focus(); }, 90);
       }
 
-      function openEdit(id) {
-        var ev = eventsFor(viewDate).find(function (e) { return e.id === id; });
+      function openSchedule(id) {
+        var ev = dayList(viewDate).find(function (e) { return e.id === id; });
         if (!ev) return;
-        openSheet({ title: '编辑时段', start: ev.start, end: ev.end, text: ev.title, editing: id });
+        var pending = isPending(ev);
+        sheetMode = pending ? 'schedule' : 'edit';
+        editingId = id;
+        sheetTitle.textContent = pending ? '安排时间' : '编辑安排';
+        titleInput.value = ev.title;
+        if (pending) {
+          var times = defaultTimes();
+          startInput.value = times[0];
+          endInput.value = times[1];
+        } else {
+          startInput.value = ev.start;
+          endInput.value = ev.end;
+        }
+        timeRow.hidden = false;
+        deleteBtn.hidden = false;
+        unscheduleBtn.hidden = pending;
+        submitBtn.textContent = '保存';
+        clearError();
+        showSheet();
       }
 
       function toggleDone(id) {
@@ -655,17 +808,28 @@
 
       form.addEventListener('submit', function (e) {
         e.preventDefault();
+        var title = titleInput.value.trim();
+        var key = keyOf(viewDate);
+        var list = store[key] || [];
+
+        if (sheetMode === 'add') {
+          if (!title) return showError('请填写事件内容。');
+          list.push({ id: makeId(), start: '', end: '', title: title, done: false });
+          store[key] = list;
+          saveStore();
+          closeSheet();
+          render();
+          return;
+        }
+
         var start = startInput.value;
         var end = endInput.value;
-        var title = titleInput.value.trim();
         if (!start || !end) return showError('请填写开始和结束时间。');
         if (end <= start) return showError('结束时间要晚于开始时间。');
         if (!title) return showError('请填写这段时间要做的事。');
 
-        var key = keyOf(viewDate);
-        var list = store[key] || [];
         var clash = list.find(function (x) {
-          return x.id !== editingId && start < x.end && x.start < end;
+          return x.id !== editingId && x.start && x.end && start < x.end && x.start < end;
         });
         if (clash) {
           return showError('和「' + clash.title + '」(' + clash.start + '–' + clash.end + ') 时间重叠了。');
@@ -689,10 +853,24 @@
 
       deleteBtn.addEventListener('click', function () {
         if (!editingId) return;
-        if (!window.confirm('删除这个时段？')) return;
+        if (!window.confirm('删除这个事件？')) return;
         var key = keyOf(viewDate);
         var list = store[key] || [];
         store[key] = list.filter(function (e) { return e.id !== editingId; });
+        saveStore();
+        closeSheet();
+        render();
+      });
+
+      unscheduleBtn.addEventListener('click', function () {
+        if (!editingId) return;
+        var key = keyOf(viewDate);
+        var list = store[key] || [];
+        var target = list.find(function (e) { return e.id === editingId; });
+        if (!target) return;
+        target.start = '';
+        target.end = '';
+        target.done = false;
         saveStore();
         closeSheet();
         render();
@@ -720,7 +898,7 @@
         render();
       });
 
-      setInterval(function () { updateNow(eventsFor(viewDate)); }, 30000);
+      setInterval(function () { updateNow(scheduledFor(viewDate)); }, 30000);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) render();
       });
