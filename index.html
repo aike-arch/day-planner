@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="一天" />
+  <title>一天 · 时间规划</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --text: #1c1c1e;
+      --muted: #8e8e93;
+      --line: #e5e5ea;
+      --accent: #4f6ef7;
+      --accent-soft: #eef1ff;
+      --danger: #ff3b30;
+      --mask: rgba(0, 0, 0, 0.42);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 18px rgba(0, 0, 0, 0.05);
+      --fab-shadow: 0 10px 26px rgba(79, 110, 247, 0.38);
+      --input-bg: #f7f7f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0b0d;
+        --card: #1b1b1f;
+        --text: #f2f2f7;
+        --muted: #8e8e93;
+        --line: #2c2c31;
+        --accent: #7c93ff;
+        --accent-soft: rgba(124, 147, 255, 0.16);
+        --danger: #ff6961;
+        --mask: rgba(0, 0, 0, 0.6);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px rgba(0, 0, 0, 0.28);
+        --fab-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+        --input-bg: #232327;
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+        "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    body.no-scroll { overflow: hidden; }
+    button, input { font-family: inherit; }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 18px) 18px calc(104px + env(safe-area-inset-bottom));
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0 6px;
+    }
+    .day-btn {
+      width: 42px;
+      height: 42px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+      font-size: 28px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background-color 0.15s ease, color 0.15s ease;
+      user-select: none;
+    }
+    .day-btn:active { background: var(--line); color: var(--text); }
+    .date { text-align: center; min-width: 0; }
+    .date h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .date p {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+      letter-spacing: 0.2px;
+    }
+    .today-btn {
+      display: block;
+      margin: 4px auto 12px;
+      padding: 6px 14px;
+      border: none;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .now {
+      margin: 8px 0 16px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .plan {
+      list-style: none;
+      margin: 4px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 10px 14px 16px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      outline: none;
+      animation: rise 0.22s ease both;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .card:active { transform: scale(0.985); }
+    .card:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .time {
+      flex: none;
+      width: 54px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .time .start { font-size: 16.5px; font-weight: 650; letter-spacing: -0.2px; }
+    .time .end { font-size: 12px; color: var(--muted); }
+    .bar {
+      flex: none;
+      align-self: stretch;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--accent);
+      transition: background-color 0.15s ease;
+    }
+    .main { flex: 1; min-width: 0; }
+    .main .title {
+      font-size: 15.5px;
+      font-weight: 500;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .main .meta {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .card.done { opacity: 0.68; }
+    .card.done .title { text-decoration: line-through; color: var(--muted); }
+    .card.done .bar { background: var(--line); }
+
+    .check {
+      flex: none;
+      width: 42px;
+      height: 42px;
+      margin: -4px 0;
+      border: none;
+      background: transparent;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .check .ring {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--line);
+      display: grid;
+      place-items: center;
+      color: transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .check[aria-pressed="true"] .ring {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .empty { text-align: center; padding: 56px 12px 30px; }
+    .empty-title { margin: 0; font-size: 16px; font-weight: 600; }
+    .empty-sub { margin: 8px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    .fab {
+      position: fixed;
+      left: 50%;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 14px 24px;
+      border: none;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: var(--fab-shadow);
+      transition: transform 0.12s ease, opacity 0.12s ease;
+      user-select: none;
+    }
+    .fab span { font-size: 19px; line-height: 1; margin-top: -2px; }
+    .fab:active { transform: translateX(-50%) scale(0.96); }
+
+    .mask {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--mask);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      animation: fade 0.18s ease both;
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+    }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--card);
+      border-radius: 24px 24px 0 0;
+      padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.18);
+      animation: slideUp 0.26s cubic-bezier(0.22, 0.8, 0.36, 1) both;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(28px); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 4px;
+      background: var(--line);
+      margin: 0 auto 12px;
+    }
+    .sheet h2 { margin: 0 0 16px; font-size: 17px; font-weight: 700; }
+    .field { display: block; margin-bottom: 12px; }
+    .field > span {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .field input {
+      width: 100%;
+      padding: 12px 13px;
+      font-size: 16px;
+      color: var(--text);
+      background: var(--input-bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      background: var(--card);
+    }
+    .row { display: flex; gap: 10px; }
+    .row .field { flex: 1; min-width: 0; }
+    .form-error {
+      margin: 10px 2px 0;
+      font-size: 13px;
+      color: var(--danger);
+      line-height: 1.4;
+    }
+    .actions { display: flex; gap: 10px; margin-top: 18px; justify-content: flex-end; }
+    .btn {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      user-select: none;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.ghost { background: transparent; color: var(--text); }
+    .btn.ghost.danger { color: var(--danger); margin-right: auto; padding-left: 6px; }
+    .btn.primary { background: var(--accent); color: #fff; min-width: 104px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button class="day-btn" id="prevDay" type="button" aria-label="前一天">‹</button>
+      <div class="date">
+        <h1 id="dateMain">今天</h1>
+        <p id="dateSub"></p>
+      </div>
+      <button class="day-btn" id="nextDay" type="button" aria-label="后一天">›</button>
+    </header>
+
+    <button class="today-btn" id="todayBtn" type="button" hidden>回到今天</button>
+
+    <div class="now" id="nowCard" hidden></div>
+
+    <div class="empty" id="empty" hidden>
+      <p class="empty-title">还没有安排</p>
+      <p class="empty-sub">点右下角按钮，把一天分成几个时段</p>
+    </div>
+
+    <ol class="plan" id="plan" aria-label="时间安排"></ol>
+  </div>
+
+  <button class="fab" id="addBtn" type="button">
+    <span aria-hidden="true">＋</span> 添加时段
+  </button>
+
+  <div class="mask" id="mask" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="handle" aria-hidden="true"></div>
+      <h2 id="sheetTitle">添加时段</h2>
+      <form id="form" novalidate>
+        <div class="row">
+          <label class="field">
+            <span>开始</span>
+            <input type="time" id="startInput" required />
+          </label>
+          <label class="field">
+            <span>结束</span>
+            <input type="time" id="endInput" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>做什么</span>
+          <input type="text" id="titleInput" maxlength="60" placeholder="例如：学习、运动、休息" autocomplete="off" />
+        </label>
+        <p class="form-error" id="formError" hidden></p>
+        <div class="actions">
+          <button type="button" class="btn ghost danger" id="deleteBtn" hidden>删除</button>
+          <button type="button" class="btn ghost" id="cancelBtn">取消</button>
+          <button type="submit" class="btn primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORE_KEY = 'one-day-planner-v1';
+      var WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+      var $ = function (id) { return document.getElementById(id); };
+      var dateMain = $('dateMain');
+      var dateSub = $('dateSub');
+      var prevDay = $('prevDay');
+      var nextDay = $('nextDay');
+      var todayBtn = $('todayBtn');
+      var nowCard = $('nowCard');
+      var empty = $('empty');
+      var plan = $('plan');
+      var addBtn = $('addBtn');
+      var mask = $('mask');
+      var sheetTitle = $('sheetTitle');
+      var form = $('form');
+      var startInput = $('startInput');
+      var endInput = $('endInput');
+      var titleInput = $('titleInput');
+      var formError = $('formError');
+      var deleteBtn = $('deleteBtn');
+      var cancelBtn = $('cancelBtn');
+
+      function pad(n) { return String(n).padStart(2, '0'); }
+      function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+      function keyOf(d) {
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+      function makeId() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        return 'e-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+      }
+
+      function loadStore() {
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return {};
+          var data = JSON.parse(raw);
+          if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+          var out = {};
+          Object.keys(data).forEach(function (k) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(data[k])) return;
+            out[k] = data[k]
+              .filter(function (e) {
+                return e && typeof e.title === 'string' &&
+                  /^\d{2}:\d{2}$/.test(e.start) && /^\d{2}:\d{2}$/.test(e.end);
+              })
+              .map(function (e) {
+                return {
+                  id: e.id ? String(e.id) : makeId(),
+                  start: e.start,
+                  end: e.end,
+                  title: String(e.title).slice(0, 60),
+                  done: !!e.done
+                };
+              });
+          });
+          return out;
+        } catch (err) {
+          return {};
+        }
+      }
+
+      var store = loadStore();
+      var viewDate = startOfDay(new Date());
+      var editingId = null;
+
+      function saveStore() {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (err) {}
+      }
+
+      function eventsFor(d) {
+        return (store[keyOf(d)] || []).slice().sort(function (a, b) {
+          return a.start === b.start ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start);
+        });
+      }
+
+      function toMinutes(t) {
+        var parts = t.split(':');
+        return Number(parts[0]) * 60 + Number(parts[1]);
+      }
+
+      function fmtDuration(start, end) {
+        var m = toMinutes(end) - toMinutes(start);
+        if (m < 0) m = 0;
+        var h = Math.floor(m / 60);
+        var r = m % 60;
+        if (h && r) return h + ' 小时 ' + r + ' 分钟';
+        if (h) return h + ' 小时';
+        return r + ' 分钟';
+      }
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+      }
+
+      function cardFor(ev, index) {
+        var li = el('li', 'card' + (ev.done ? ' done' : ''));
+        li.tabIndex = 0;
+        li.setAttribute('role', 'button');
+        li.setAttribute('aria-label', '编辑时段：' + ev.start + ' 到 ' + ev.end + '，' + ev.title);
+        li.style.animationDelay = Math.min(index * 18, 140) + 'ms';
+
+        var time = el('div', 'time');
+        time.appendChild(el('span', 'start', ev.start));
+        time.appendChild(el('span', 'end', ev.end));
+
+        var bar = el('div', 'bar');
+
+        var main = el('div', 'main');
+        main.appendChild(el('div', 'title', ev.title));
+        main.appendChild(el('div', 'meta', fmtDuration(ev.start, ev.end)));
+
+        var check = el('button', 'check');
+        check.type = 'button';
+        check.setAttribute('aria-label', ev.done ? '标记为未完成' : '标记为已完成');
+        check.setAttribute('aria-pressed', ev.done ? 'true' : 'false');
+        check.innerHTML =
+          '<span class="ring"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" ' +
+          'stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" ' +
+          'aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg></span>';
+
+        check.addEventListener('click', function (e) {
+          e.stopPropagation();
+          toggleDone(ev.id);
+        });
+        check.addEventListener('keydown', function (e) { e.stopPropagation(); });
+
+        li.addEventListener('click', function () { openEdit(ev.id); });
+        li.addEventListener('keydown', function (e) {
+          if (e.target !== li) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openEdit(ev.id);
+          }
+        });
+
+        li.appendChild(time);
+        li.appendChild(bar);
+        li.appendChild(main);
+        li.appendChild(check);
+        return li;
+      }
+
+      function updateNow(events) {
+        var now = new Date();
+        var isToday = keyOf(viewDate) === keyOf(now);
+        if (!isToday || events.length === 0) {
+          nowCard.hidden = true;
+          return;
+        }
+        var nowStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
+        var currentEv = events.find(function (e) { return e.start <= nowStr && nowStr < e.end; });
+        if (currentEv) {
+          nowCard.textContent = '现在 ' + nowStr + ' · 正在' + currentEv.title;
+        } else {
+          var nextEv = events.find(function (e) { return e.start > nowStr; });
+          if (nextEv) {
+            nowCard.textContent = '现在 ' + nowStr + ' · 接下来 ' + nextEv.start + ' ' + nextEv.title;
+          } else {
+            nowCard.textContent = '现在 ' + nowStr + ' · 今天的安排都结束了';
+          }
+        }
+        nowCard.hidden = false;
+      }
+
+      function render() {
+        var today = startOfDay(new Date());
+        var diff = Math.round((startOfDay(viewDate) - today) / 86400000);
+        var mainLabel;
+        if (diff === 0) mainLabel = '今天';
+        else if (diff === -1) mainLabel = '昨天';
+        else if (diff === 1) mainLabel = '明天';
+        else mainLabel = (viewDate.getMonth() + 1) + '月' + viewDate.getDate() + '日';
+        dateMain.textContent = mainLabel;
+
+        var yearLabel = viewDate.getFullYear() === today.getFullYear() ? '' : viewDate.getFullYear() + '年';
+        dateSub.textContent = yearLabel + (viewDate.getMonth() + 1) + '月' + viewDate.getDate() + '日 · ' +
+          WEEKDAYS[viewDate.getDay()];
+        todayBtn.hidden = diff === 0;
+
+        var events = eventsFor(viewDate);
+        plan.textContent = '';
+        var frag = document.createDocumentFragment();
+        events.forEach(function (ev, i) { frag.appendChild(cardFor(ev, i)); });
+        plan.appendChild(frag);
+        empty.hidden = events.length > 0;
+        updateNow(events);
+      }
+
+      function showError(message) {
+        formError.textContent = message;
+        formError.hidden = false;
+      }
+      function clearError() {
+        formError.hidden = true;
+        formError.textContent = '';
+      }
+
+      function defaultTimes() {
+        var isToday = keyOf(viewDate) === keyOf(new Date());
+        if (isToday) {
+          var hour = Math.min(Math.max(new Date().getHours() + 1, 6), 22);
+          return [pad(hour) + ':00', pad(hour + 1) + ':00'];
+        }
+        return ['09:00', '10:00'];
+      }
+
+      function openSheet(opts) {
+        sheetTitle.textContent = opts.title;
+        startInput.value = opts.start;
+        endInput.value = opts.end;
+        titleInput.value = opts.text || '';
+        deleteBtn.hidden = !opts.editing;
+        editingId = opts.editing || null;
+        clearError();
+        mask.hidden = false;
+        document.body.classList.add('no-scroll');
+        if (!opts.editing) {
+          setTimeout(function () { titleInput.focus(); }, 90);
+        }
+      }
+
+      function closeSheet() {
+        mask.hidden = true;
+        document.body.classList.remove('no-scroll');
+        editingId = null;
+        clearError();
+      }
+
+      function openAdd() {
+        var times = defaultTimes();
+        openSheet({ title: '添加时段', start: times[0], end: times[1], text: '', editing: null });
+      }
+
+      function openEdit(id) {
+        var ev = eventsFor(viewDate).find(function (e) { return e.id === id; });
+        if (!ev) return;
+        openSheet({ title: '编辑时段', start: ev.start, end: ev.end, text: ev.title, editing: id });
+      }
+
+      function toggleDone(id) {
+        var key = keyOf(viewDate);
+        var list = store[key] || [];
+        var ev = list.find(function (e) { return e.id === id; });
+        if (!ev) return;
+        ev.done = !ev.done;
+        saveStore();
+        render();
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var start = startInput.value;
+        var end = endInput.value;
+        var title = titleInput.value.trim();
+        if (!start || !end) return showError('请填写开始和结束时间。');
+        if (end <= start) return showError('结束时间要晚于开始时间。');
+        if (!title) return showError('请填写这段时间要做的事。');
+
+        var key = keyOf(viewDate);
+        var list = store[key] || [];
+        var clash = list.find(function (x) {
+          return x.id !== editingId && start < x.end && x.start < end;
+        });
+        if (clash) {
+          return showError('和「' + clash.title + '」(' + clash.start + '–' + clash.end + ') 时间重叠了。');
+        }
+
+        if (editingId) {
+          var target = list.find(function (x) { return x.id === editingId; });
+          if (target) {
+            target.start = start;
+            target.end = end;
+            target.title = title;
+          }
+        } else {
+          list.push({ id: makeId(), start: start, end: end, title: title, done: false });
+        }
+        store[key] = list;
+        saveStore();
+        closeSheet();
+        render();
+      });
+
+      deleteBtn.addEventListener('click', function () {
+        if (!editingId) return;
+        if (!window.confirm('删除这个时段？')) return;
+        var key = keyOf(viewDate);
+        var list = store[key] || [];
+        store[key] = list.filter(function (e) { return e.id !== editingId; });
+        saveStore();
+        closeSheet();
+        render();
+      });
+
+      cancelBtn.addEventListener('click', closeSheet);
+      mask.addEventListener('click', function (e) {
+        if (e.target === mask) closeSheet();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !mask.hidden) closeSheet();
+      });
+
+      addBtn.addEventListener('click', openAdd);
+      prevDay.addEventListener('click', function () {
+        viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), viewDate.getDate() - 1);
+        render();
+      });
+      nextDay.addEventListener('click', function () {
+        viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), viewDate.getDate() + 1);
+        render();
+      });
+      todayBtn.addEventListener('click', function () {
+        viewDate = startOfDay(new Date());
+        render();
+      });
+
+      setInterval(function () { updateNow(eventsFor(viewDate)); }, 30000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) render();
+      });
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function () {});
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
