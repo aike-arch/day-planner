@@ -1,4 +1,4 @@
-const CACHE_NAME = 'one-day-planner-v1';
+const CACHE_NAME = 'one-day-planner-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -31,6 +31,22 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // 页面导航优先走网络，确保更新能及时生效；断网时回退到缓存
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+          return response;
+        })
+        .catch(() => caches.match(request, { ignoreSearch: true }).then((cached) => {
+          return cached || caches.match('./index.html', { ignoreSearch: true });
+        }))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
@@ -40,10 +56,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
           return response;
         })
-        .catch(() => {
-          if (request.mode === 'navigate') return caches.match('./index.html');
-          return Response.error();
-        });
+        .catch(() => Response.error());
     })
   );
 });
